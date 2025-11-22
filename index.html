@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minkin One | Developer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            overflow-x: hidden;
+            overflow-y: auto; 
+            background-color: #f5f5f7;
+            font-family: 'Inter', sans-serif;
+            color: #1a1a1a;
+            scroll-behavior: smooth;
+        }
+
+        /* 1. 背景 Canvas 固定不动 */
+        #canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: auto;
+        }
+
+        /* 顶部栏背景 */
+        #header-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 80px; 
+            background: rgba(245, 245, 247, 0.95);
+            backdrop-filter: blur(20px);
+            z-index: 40; 
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            pointer-events: none;
+            border-bottom: 1px solid rgba(0,0,0,0.05);
+        }
+
+        /* 2. 固定定位的动画元素 */
+        #hero-title-wrapper {
+            position: fixed;
+            z-index: 50;
+            top: 65%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            width: 100%;
+            pointer-events: none;
+            transform-origin: center center; 
+            mix-blend-mode: darken;
+            /* 保证文字不换行，以便准确计算宽度 */
+            white-space: nowrap; 
+        }
+        
+        #hero-icons-wrapper {
+            position: fixed;
+            z-index: 50;
+            top: 85%; 
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: auto;
+            display: flex;
+            justify-content: center;
+            pointer-events: none;
+        }
+
+        /* 3. 页面内容结构 */
+        .spacer {
+            height: 100vh; 
+            width: 100%;
+            position: relative;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .main-content {
+            position: relative;
+            z-index: 30; 
+            padding: 10rem 5vw 4rem 5vw;
+            width: 100%;
+            max-width: none; 
+            margin: 0;
+            opacity: 0; 
+            background-color: #f5f5f7; 
+            min-height: 100vh; 
+        }
+
+        /* 全宽版块布局 */
+        .section-minimal {
+            margin-bottom: 0;
+            padding-bottom: 8rem;
+            border-top: 1px solid #e5e5e5;
+            padding-top: 4rem;
+        }
+
+        @media (min-width: 1024px) {
+            .section-minimal {
+                display: grid;
+                grid-template-columns: 250px 1fr;
+                gap: 4rem;
+                align-items: start;
+            }
+            
+            .section-header {
+                position: sticky;
+                top: 120px;
+                margin-bottom: 0;
+            }
+        }
+
+        .section-header {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: #888;
+            margin-bottom: 2rem;
+            display: flex;
+            align-items: center;
+        }
+
+        .about-text {
+            font-size: clamp(2rem, 4vw, 3.5rem); 
+            line-height: 1.2;
+            font-weight: 300;
+            color: #1a1a1a;
+            max-width: 90%;
+        }
+        
+        .highlight {
+            font-weight: 500;
+            color: #4f46e5;
+        }
+
+        .project-list {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+        }
+
+        .project-item {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 1rem;
+            padding: 2rem 0;
+            border-bottom: 1px solid #eee;
+            transition: background-color 0.3s ease;
+        }
+
+        @media (min-width: 768px) {
+            .project-item {
+                grid-template-columns: 100px 2fr 3fr auto;
+                align-items: baseline;
+                gap: 2rem;
+            }
+            
+            .project-item:hover {
+                background-color: rgba(255,255,255, 0.5);
+                padding-left: 1rem;
+                padding-right: 1rem;
+                margin-left: -1rem;
+                margin-right: -1rem;
+                border-radius: 4px;
+            }
+        }
+
+        .project-year {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85rem;
+            color: #999;
+        }
+        
+        .project-title {
+            font-size: 1.75rem;
+            font-weight: 500;
+            color: #1a1a1a;
+            line-height: 1;
+        }
+
+        .project-desc {
+            color: #555;
+            font-weight: 300;
+            line-height: 1.6;
+            font-size: 1.1rem;
+        }
+
+        .project-link {
+            font-size: 0.9rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: #1a1a1a;
+            border: 1px solid #ddd;
+            padding: 0.5rem 1rem;
+            border-radius: 999px;
+            transition: all 0.3s ease;
+            white-space: nowrap;
+        }
+
+        .project-link:hover {
+            background-color: #1a1a1a;
+            color: white;
+            border-color: #1a1a1a;
+        }
+
+        .tech-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1rem;
+            width: 100%;
+        }
+        @media (min-width: 640px) {
+            .tech-grid {
+                grid-template-columns: repeat(3, 1fr);
+                gap: 2rem;
+            }
+        }
+        @media (min-width: 1280px) {
+            .tech-grid {
+                grid-template-columns: repeat(4, 1fr);
+            }
+        }
+
+        .tech-item {
+            font-size: 1.2rem;
+            color: #444;
+            padding: 1.5rem;
+            border: 1px solid #e5e5e5;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.3s;
+            background: white;
+        }
+        .tech-item:hover {
+            border-color: #1a1a1a;
+            transform: translateY(-5px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.05);
+        }
+
+        .nav-link {
+            transition: all 0.2s ease;
+            opacity: 0.8;
+            cursor: pointer;
+            pointer-events: auto; 
+            color: #1f2937;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .nav-link:hover {
+            color: #000;
+            transform: scale(1.05);
+            opacity: 1;
+        }
+        
+        .site-footer {
+            border-top: 1px solid #e5e5e5;
+            padding: 4rem 5vw;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            margin-top: 4rem;
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- 背景 -->
+    <canvas id="canvas-container"></canvas>
+
+    <!-- 顶部栏背景 -->
+    <div id="header-bg"></div>
+
+    <!-- 动画元素 1：标题 -->
+    <div id="hero-title-wrapper">
+        <h1 id="hero-title-text" class="text-6xl md:text-8xl font-extrabold text-gray-900 tracking-tight whitespace-nowrap">
+            Minkin One
+        </h1>
+        <p id="hero-subtitle" class="text-sm md:text-lg text-gray-500 font-light tracking-wide mt-2">
+            Full Stack Developer & Creative Coder
+        </p>
+    </div>
+
+    <!-- 动画元素 2：图标 -->
+    <div id="hero-icons-wrapper">
+        <div class="flex gap-8" id="icons-container">
+            <a href="#" class="nav-link" title="GitHub"><i data-lucide="github" class="w-5 h-5"></i></a>
+            <a href="#" class="nav-link" title="Twitter"><i data-lucide="twitter" class="w-5 h-5"></i></a>
+            <a href="#" class="nav-link" title="Blog"><i data-lucide="book-open" class="w-5 h-5"></i></a>
+            <a href="#" class="nav-link" title="Email"><i data-lucide="mail" class="w-5 h-5"></i></a>
+        </div>
+    </div>
+
+    <!-- 滚动区域 -->
+    <div class="spacer"></div>
+
+    <main class="main-content" id="main-content">
+        
+        <section class="section-minimal">
+            <div class="section-header">01 / Introduction</div>
+            <div class="content-col">
+                <p class="about-text">
+                    I build <span class="highlight">digital sculptures</span> using code. 
+                    Merging WebGL performance with architectural precision to create 
+                    immersive web experiences that utilize every pixel of the screen.
+                </p>
+            </div>
+        </section>
+
+        <section class="section-minimal">
+            <div class="section-header">02 / Selected Works</div>
+            <div class="project-list">
+                
+                <div class="project-item">
+                    <div class="project-year">2024</div>
+                    <h3 class="project-title">Project Alpha</h3>
+                    <p class="project-desc">
+                        A generative art platform utilizing WebGPU for real-time texture synthesis based on natural language inputs.
+                    </p>
+                    <a href="#" class="project-link">
+                        Live Demo <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
+                    </a>
+                </div>
+
+                <div class="project-item">
+                    <div class="project-year">2023</div>
+                    <h3 class="project-title">Data Horizon</h3>
+                    <p class="project-desc">
+                        Institutional-grade financial dashboard processing 5M+ data points with sub-millisecond WebSocket latency.
+                    </p>
+                    <a href="#" class="project-link">
+                        Case Study <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                    </a>
+                </div>
+
+                <div class="project-item">
+                    <div class="project-year">2022</div>
+                    <h3 class="project-title">Mono System</h3>
+                    <p class="project-desc">
+                        An open-source minimalist design system for enterprise SaaS, focusing on strict typography and accessibility.
+                    </p>
+                    <a href="#" class="project-link">
+                        GitHub <i data-lucide="github" class="w-4 h-4"></i>
+                    </a>
+                </div>
+
+            </div>
+        </section>
+
+        <section class="section-minimal" style="border-bottom: 1px solid #e5e5e5;">
+            <div class="section-header">03 / Technologies</div>
+            <div class="tech-grid">
+                <div class="tech-item">JavaScript <i data-lucide="code-2" class="w-4 h-4 text-gray-400"></i></div>
+                <div class="tech-item">TypeScript <i data-lucide="file-code" class="w-4 h-4 text-gray-400"></i></div>
+                <div class="tech-item">React / Next.js <i data-lucide="layers" class="w-4 h-4 text-gray-400"></i></div>
+                <div class="tech-item">WebGL / Three.js <i data-lucide="box" class="w-4 h-4 text-gray-400"></i></div>
+                <div class="tech-item">Node.js <i data-lucide="server" class="w-4 h-4 text-gray-400"></i></div>
+                <div class="tech-item">Rust <i data-lucide="cpu" class="w-4 h-4 text-gray-400"></i></div>
+                <div class="tech-item">PostgreSQL <i data-lucide="database" class="w-4 h-4 text-gray-400"></i></div>
+                <div class="tech-item">Docker <i data-lucide="container" class="w-4 h-4 text-gray-400"></i></div>
+            </div>
+        </section>
+
+        <footer class="site-footer">
+            <div>
+                <p class="text-sm font-mono text-gray-500">Minkin One &copy; 2025</p>
+            </div>
+            <div class="text-sm text-gray-400 font-light flex gap-8">
+                <a href="#" class="hover:text-black transition-colors">Instagram</a>
+                <a href="#" class="hover:text-black transition-colors">LinkedIn</a>
+                <a href="#" class="hover:text-black transition-colors">WeChat</a>
+            </div>
+        </footer>
+
+    </main>
+
+    <script>
+        lucide.createIcons();
+
+        // --- 滚动动画逻辑 ---
+        
+        const titleWrapper = document.getElementById('hero-title-wrapper');
+        const subtitle = document.getElementById('hero-subtitle');
+        const iconsWrapper = document.getElementById('hero-icons-wrapper');
+        const mainContent = document.getElementById('main-content');
+        const headerBg = document.getElementById('header-bg');
+        // 获取实际文字元素以计算宽度
+        const titleText = document.getElementById('hero-title-text');
+
+        const SCROLL_THRESHOLD = window.innerHeight * 0.5; 
+        
+        // 存储文字宽度，避免在滚动循环中频繁读取 DOM
+        let titleWidth = 0;
+
+        function updateScrollAnimation() {
+            const scrollY = window.scrollY;
+            let progress = Math.min(scrollY / SCROLL_THRESHOLD, 1);
+            
+            const easeProgress = progress < 0.5 
+                ? 2 * progress * progress 
+                : -1 + (4 - 2 * progress) * progress;
+
+            headerBg.style.opacity = progress > 0.9 ? 1 : progress;
+
+            const windowW = window.innerWidth;
+            const windowH = window.innerHeight;
+            const halfW = windowW / 2;
+            
+            // 1. 标题动画
+            const titleStartScale = 1;
+            const titleTargetScale = 0.3; 
+            
+            const titleInitialTop = windowH * 0.65;
+            const titleTargetYOffset = 40 - titleInitialTop;
+            
+            const titleStartXOffset = 0;
+            
+            // --- 关键修复：动态计算目标X偏移 ---
+            // 目标：让缩放后文字的“视觉左边缘”距离屏幕左侧 40px
+            // 视觉宽度 = titleWidth * 0.3
+            // 视觉中心 = 40px (左边距) + (视觉宽度 / 2)
+            // 所以 目标中心点X (相对于屏幕左侧) = 40 + (titleWidth * 0.3 / 2)
+            // 而 translate 是相对于元素原中心 (halfW) 的偏移
+            // 所以 targetOffset = 目标中心点X - halfW
+            
+            const targetLeftMargin = 40;
+            const visualHalfWidth = (titleWidth * titleTargetScale) / 2;
+            const targetCenterX = targetLeftMargin + visualHalfWidth;
+            
+            const titleTargetXOffset = targetCenterX - halfW; 
+
+            const currentTitleX = titleStartXOffset + (titleTargetXOffset - titleStartXOffset) * easeProgress;
+            const currentTitleY = (titleTargetYOffset) * easeProgress; 
+            const currentTitleScale = titleStartScale + (titleTargetScale - titleStartScale) * easeProgress;
+
+            titleWrapper.style.transform = `translate(calc(-50% + ${currentTitleX}px), calc(-50% + ${currentTitleY}px)) scale(${currentTitleScale})`;
+            
+            subtitle.style.opacity = 1 - easeProgress * 2.5; 
+            subtitle.style.display = easeProgress > 0.4 ? 'none' : 'block';
+
+
+            // 2. 图标动画
+            const iconInitialTop = windowH * 0.85;
+            const iconTargetYOffset = 40 - iconInitialTop;
+            const iconStartXOffset = 0;
+            const iconTargetXOffset = (windowW - 120) - halfW;
+
+            const currentIconX = iconStartXOffset + (iconTargetXOffset - iconStartXOffset) * easeProgress;
+            const currentIconY = (iconTargetYOffset) * easeProgress;
+            const iconScale = 1 - (0.2 * easeProgress);
+
+            iconsWrapper.style.transform = `translate(calc(-50% + ${currentIconX}px), calc(-50% + ${currentIconY}px)) scale(${iconScale})`;
+
+            // 3. 主内容显示
+            if (progress > 0.6) {
+                mainContent.style.opacity = (progress - 0.6) * 2.5;
+            } else {
+                mainContent.style.opacity = 0;
+            }
+        }
+
+        window.addEventListener('scroll', updateScrollAnimation);
+
+        window.addEventListener('resize', () => {
+            updateScrollAnimation();
+            resize();
+        });
+
+
+        // --- Canvas 粒子系统 ---
+        const canvas = document.getElementById('canvas-container');
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        
+        let width, height;
+        let particles = [];
+        const mouse = { x: null, y: null, radius: 150 };
+
+        const CONFIG = {
+            text: "ONE",
+            particleGap: 6,
+            particleSize: 1.5,
+            mouseRepelForce: 5,
+            returnSpeed: 0.08,
+            randomness: 0.8,
+            color: 'rgba(150, 150, 160, 0.6)', 
+            breathSpeed: 0.0005,
+            breathAmplitude: 0.03,
+            waveSpeed: 0.002,
+            waveFrequency: 0.015,
+            waveAmplitude: 8.0
+        };
+
+        function resize() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+            
+            // 关键：在 resize 时更新文字宽度
+            titleWidth = titleText.offsetWidth;
+            
+            initParticles();
+            // 强制刷新一次位置，防止 resize 导致错位
+            updateScrollAnimation();
+        }
+
+        class Particle {
+            constructor(x, y) {
+                this.x = Math.random() * width;
+                this.y = Math.random() * height;
+                this.targetX = x;
+                this.targetY = y;
+                this.vx = 0;
+                this.vy = 0;
+                this.size = Math.random() * CONFIG.particleSize + 0.5;
+                this.angle = Math.random() * Math.PI * 2; 
+            }
+
+            update() {
+                let dx = mouse.x - this.x;
+                let dy = mouse.y - this.y;
+                let distance = Math.sqrt(dx * dx + dy * dy);
+                
+                let forceDirectionX = dx / distance;
+                let forceDirectionY = dy / distance;
+
+                if (mouse.x != null && mouse.y != null && distance < mouse.radius) {
+                    const force = (mouse.radius - distance) / mouse.radius;
+                    const directionX = forceDirectionX * force * CONFIG.mouseRepelForce;
+                    const directionY = forceDirectionY * force * CONFIG.mouseRepelForce;
+                    this.vx -= directionX;
+                    this.vy -= directionY;
+                }
+
+                const now = Date.now();
+                const breathTime = now * CONFIG.breathSpeed;
+                const breathScale = 1 + Math.sin(breathTime) * CONFIG.breathAmplitude;
+
+                const centerX = width / 2;
+                const centerY = height / 2;
+
+                const dxCenter = this.targetX - centerX;
+                const dyCenter = this.targetY - centerY;
+
+                let dynamicTargetX = centerX + dxCenter * breathScale;
+                let dynamicTargetY = centerY + dyCenter * breathScale;
+
+                const wavePhase = dynamicTargetX * CONFIG.waveFrequency + now * CONFIG.waveSpeed;
+                const waveOffset = Math.sin(wavePhase) * CONFIG.waveAmplitude;
+
+                dynamicTargetY += waveOffset;
+
+                let homeDx = dynamicTargetX - this.x;
+                let homeDy = dynamicTargetY - this.y;
+                
+                this.angle += 0.05;
+                const noiseX = Math.cos(this.angle) * CONFIG.randomness;
+                const noiseY = Math.sin(this.angle) * CONFIG.randomness;
+
+                this.vx += homeDx * CONFIG.returnSpeed * 0.5 + noiseX * 0.02;
+                this.vy += homeDy * CONFIG.returnSpeed * 0.5 + noiseY * 0.02;
+
+                this.vx *= 0.9;
+                this.vy *= 0.9;
+
+                this.x += this.vx;
+                this.y += this.vy;
+            }
+
+            draw() {
+                ctx.fillStyle = CONFIG.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function initParticles() {
+            particles = [];
+            ctx.clearRect(0, 0, width, height);
+            
+            const fontSize = Math.min(width, height) * 0.6; 
+            ctx.font = `900 ${fontSize}px 'JetBrains Mono', Arial, sans-serif`; 
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = 'white';
+            
+            ctx.fillText(CONFIG.text, width / 2, height / 2);
+
+            const textCoordinates = ctx.getImageData(0, 0, width, height);
+            const data = textCoordinates.data;
+            ctx.clearRect(0, 0, width, height);
+
+            for (let y = 0; y < height; y += CONFIG.particleGap) {
+                for (let x = 0; x < width; x += CONFIG.particleGap) {
+                    const index = (y * width + x) * 4 + 3; 
+                    if (data[index] > 128) {
+                        particles.push(new Particle(x, y));
+                    }
+                }
+            }
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, width, height);
+            for (let i = 0; i < particles.length; i++) {
+                particles[i].update();
+                particles[i].draw();
+            }
+            requestAnimationFrame(animate);
+        }
+
+        window.addEventListener('mousemove', (e) => {
+            mouse.x = e.clientX;
+            mouse.y = e.clientY;
+        });
+        
+        window.addEventListener('touchmove', (e) => {
+            if (e.touches.length > 0) {
+                mouse.x = e.touches[0].clientX;
+                mouse.y = e.touches[0].clientY;
+            }
+        }, { passive: false });
+
+        window.addEventListener('touchstart', (e) => {
+            if (e.touches.length > 0) {
+                mouse.x = e.touches[0].clientX;
+                mouse.y = e.touches[0].clientY;
+            }
+        }, { passive: false });
+
+        window.addEventListener('touchend', () => {
+            mouse.x = null;
+            mouse.y = null;
+        });
+
+        window.addEventListener('mouseout', () => {
+            mouse.x = null;
+            mouse.y = null;
+        });
+
+        resize();
+        animate();
+
+    </script>
+</body>
+</html>
